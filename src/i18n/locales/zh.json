@@ -211,7 +211,10 @@
           "description": "支持润色、语法检查和 PDF 图片识别导入。推荐模型 ID：gemini-flash-latest",
           "apiKey": "Gemini API Key",
           "modelId": "Gemini 模型 ID"
-        }
+        },
+        "general": "通用 AI 设置",
+        "allowFictionalHistory": "允许 AI 虚构经历",
+        "allowFictionalHistoryDesc": "开启后，AI 在进行职位匹配针对性优化时，可根据岗位要求自动虚构相关技能、工作经历或项目经历；关闭时，仅基于您已有的经历进行润色和提炼。"
       }
     },
     "templates": {
@@ -700,6 +703,7 @@
     }
   },
   "previewDock": {
+    "aiTailor": "AI 职位匹配优化",
     "switchTemplate": "切换模板",
     "grammarCheck": {
       "idle": "AI语法纠错",
@@ -744,6 +748,12 @@
       "configured": "已备份",
       "notConfigured": "未备份",
       "clickToConfigure": "点击前往设置"
+    },
+    "translateToEnglish": {
+      "tooltip": "一键翻译为英文版",
+      "translating": "正在使用 AI 翻译为英文版...",
+      "success": "已复制并成功翻译为英文版简历！",
+      "error": "翻译失败，请检查 AI 配置并重试"
     }
   },
   "aiPolishDialog": {
@@ -769,6 +779,39 @@
       "regenerate": "重新生成",
       "generating": "生成中...",
       "apply": "应用内容"
+    }
+  },
+  "aiTailorDialog": {
+    "title": "AI 职位匹配优化",
+    "description": {
+      "ready": "粘贴目标岗位的招聘要求（JD）后，点击「开始优化」",
+      "optimizing": "正在为您深度分析岗位要求并针对性改写简历...",
+      "finished": "已经为您完成了简历针对性优化，请查看修改对比"
+    },
+    "allowFictional": "允许 AI 虚构经历（工作、项目、技能）",
+    "allowFictionalSub": "默认关闭。如果开启，AI 将基于招聘要求生成您可能不具备的技能、工作或项目经历。",
+    "jobDescription": "目标岗位招聘要求 (JD)",
+    "jobDescriptionPlaceholder": "请粘贴您想投递职位的招聘要求，例如：\n1. 负责核心系统开发，熟练掌握 React 和 Node.js...\n2. 有大型分布式系统性能优化经验者优先...",
+    "sections": {
+      "skill": "专业技能",
+      "selfEvaluation": "自我评价",
+      "experience": "工作经历优化",
+      "project": "项目经历优化",
+      "newExperience": "新增工作经历",
+      "newProject": "新增项目经历"
+    },
+    "original": "原始内容",
+    "optimized": "优化后内容",
+    "button": {
+      "start": "开始优化",
+      "regenerating": "重新优化",
+      "generating": "分析并优化中...",
+      "apply": "一键应用修改"
+    },
+    "toast": {
+      "success": "已成功应用针对性优化内容！",
+      "emptyJd": "请先粘贴岗位招聘要求 (JD)",
+      "configRequired": "请先配置 AI 服务商"
     }
   },
   "templates": {

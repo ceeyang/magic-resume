@@ -11,7 +11,9 @@ import {
   FileJson,
   Loader2,
   Eye,
-  FileText
+  FileText,
+  Briefcase,
+  Languages
 } from "lucide-react";
 import { RiMarkdownLine } from "@remixicon/react";
 import { toast } from "sonner";
@@ -80,6 +82,7 @@ const MagicThread = ({ height = 40 }: { height?: number }) => (
     />
   </div>
 );
+
 const PreviewDock = ({
   sidePanelCollapsed,
   editPanelCollapsed,
@@ -93,6 +96,8 @@ const PreviewDock = ({
   const t = useTranslations("previewDock");
   const { checkGrammar, isChecking } = useGrammarCheck();
 
+  const [isTranslating, setIsTranslating] = useState(false);
+
   const {
     selectedModel,
     doubaoApiKey,
@@ -101,10 +106,12 @@ const PreviewDock = ({
     deepseekModelId,
     openaiApiKey,
     openaiModelId,
-    openaiApiEndpoint
+    openaiApiEndpoint,
+    geminiApiKey,
+    geminiModelId
   } = useAIConfigStore();
 
-  const { duplicateResume, setActiveResume, activeResumeId, activeResume, updateGlobalSettings } = useResumeStore();
+  const { duplicateResume, setActiveResume, activeResumeId, activeResume, updateGlobalSettings, updateResume } = useResumeStore();
   const { globalSettings = {} } = activeResume || {};
 
   const { checkConfiguration } = useAIConfiguration();
@@ -136,6 +143,10 @@ const PreviewDock = ({
     }
   }, [resumeContentRef, checkConfiguration, checkGrammar, t]);
 
+  const handleAITailor = useCallback(() => {
+    document.dispatchEvent(new CustomEvent("open-tailor-drawer"));
+  }, []);
+
   const handleGoGitHub = () => {
     window.open(GITHUB_REPO_URL, "_blank");
   };
@@ -159,69 +170,245 @@ const PreviewDock = ({
     }
   }, [activeResumeId, duplicateResume, router, setActiveResume, t]);
 
+  const handleTranslateToEnglish = useCallback(async () => {
+    if (!activeResume || !activeResumeId) return;
+
+    if (!checkConfiguration()) {
+      return;
+    }
+
+    let toastId: string | number | undefined;
+    try {
+      setIsTranslating(true);
+      toastId = toast.loading(t("translateToEnglish.translating"));
+
+      const apiKey =
+        selectedModel === "doubao"
+          ? doubaoApiKey
+          : selectedModel === "openai"
+            ? openaiApiKey
+            : selectedModel === "gemini"
+              ? geminiApiKey
+              : deepseekApiKey;
+      const modelId =
+        selectedModel === "doubao"
+          ? doubaoModelId
+          : selectedModel === "openai"
+            ? openaiModelId
+            : selectedModel === "gemini"
+              ? geminiModelId
+              : deepseekModelId;
+
+      const defaultModel = selectedModel === "deepseek" ? "deepseek-chat" : modelId;
+
+      const response = await fetch("/api/translate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          apiKey,
+          apiEndpoint: selectedModel === "openai" ? openaiApiEndpoint : undefined,
+          model: defaultModel,
+          modelType: selectedModel,
+          resumeData: activeResume,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Translation request failed");
+      }
+
+      const result = await response.json();
+      const content = result.choices?.[0]?.message?.content || "";
+
+      // Clean up markdown wrapping if present
+      let cleanedContent = content.trim();
+      if (cleanedContent.startsWith("```json")) {
+        cleanedContent = cleanedContent.replace(/^```json/, "").replace(/```$/, "");
+      } else if (cleanedContent.startsWith("```")) {
+        cleanedContent = cleanedContent.replace(/^```/, "").replace(/```$/, "");
+      }
+
+      const translatedData = JSON.parse(cleanedContent);
+
+      // Now create a copy of the resume
+      const newId = duplicateResume(activeResumeId);
+      const targetPath = `/app/workbench/${newId}`;
+
+      // Retrieve the duplicated resume from the store to update it properly
+      const allResumes = useResumeStore.getState().resumes;
+      const copiedResume = allResumes[newId];
+
+      if (!copiedResume) {
+        throw new Error("Failed to copy resume");
+      }
+
+      // Merge the translated fields
+      const updatedResume = {
+        ...copiedResume,
+        title: `${copiedResume.title} (English)`,
+        skillContent: translatedData.skillContent || copiedResume.skillContent,
+        selfEvaluationContent: translatedData.selfEvaluationContent || copiedResume.selfEvaluationContent,
+        basic: {
+          ...copiedResume.basic,
+          title: translatedData.basic?.title || copiedResume.basic.title,
+          employementStatus: translatedData.basic?.employementStatus || copiedResume.basic.employementStatus,
+        },
+        education: (copiedResume.education || []).map((edu: any) => {
+          const trans = (translatedData.education || []).find((t: any) => t.id === edu.id);
+          return trans
+            ? {
+                ...edu,
+                school: trans.school || edu.school,
+                major: trans.major || edu.major,
+                degree: trans.degree || edu.degree,
+                description: trans.description || edu.description,
+              }
+            : edu;
+        }),
+        experience: (copiedResume.experience || []).map((exp: any) => {
+          const trans = (translatedData.experience || []).find((t: any) => t.id === exp.id);
+          return trans
+            ? {
+                ...exp,
+                company: trans.company || exp.company,
+                position: trans.position || exp.position,
+                details: trans.details || exp.details,
+              }
+            : exp;
+        }),
+        projects: (copiedResume.projects || []).map((proj: any) => {
+          const trans = (translatedData.projects || []).find((t: any) => t.id === proj.id);
+          return trans
+            ? {
+                ...proj,
+                name: trans.name || proj.name,
+                role: trans.role || proj.role,
+                description: trans.description || proj.description,
+              }
+            : proj;
+        }),
+        customData: Object.keys(copiedResume.customData || {}).reduce((acc, key) => {
+          const items = copiedResume.customData[key] || [];
+          const translatedItems = (translatedData.customData?.[key] || []).map((transItem: any) => {
+            const originalItem = items.find((it: any) => it.id === transItem.id);
+            return originalItem
+              ? {
+                  ...originalItem,
+                  title: transItem.title || originalItem.title,
+                  subtitle: transItem.subtitle || originalItem.subtitle,
+                  description: transItem.description || originalItem.description,
+                }
+              : transItem;
+          });
+          acc[key] = translatedItems.length > 0 ? translatedItems : items;
+          return acc;
+        }, {} as any),
+      };
+
+      // Save the translated content back to the duplicated resume
+      updateResume(newId, updatedResume);
+
+      // Switch active resume and redirect
+      setActiveResume(newId);
+      if (toastId) toast.dismiss(toastId);
+      toast.success(t("translateToEnglish.success"));
+      router.push({ to: "/app/workbench/$id", params: { id: newId } });
+
+      requestAnimationFrame(() => {
+        if (window.location.pathname !== targetPath) {
+          window.location.assign(targetPath);
+        }
+      });
+    } catch (error) {
+      console.error("Translation error:", error);
+      if (toastId) toast.dismiss(toastId);
+      toast.error(t("translateToEnglish.error"));
+    } finally {
+      setIsTranslating(false);
+    }
+  }, [
+    activeResume,
+    activeResumeId,
+    checkConfiguration,
+    selectedModel,
+    doubaoApiKey,
+    doubaoModelId,
+    openaiApiKey,
+    openaiModelId,
+    openaiApiEndpoint,
+    geminiApiKey,
+    geminiModelId,
+    deepseekApiKey,
+    deepseekModelId,
+    duplicateResume,
+    updateResume,
+    setActiveResume,
+    router,
+    t,
+  ]);
+
   return (
     <>
       <div className="hidden md:flex flex-col items-center fixed top-1/2 right-3 transform -translate-y-1/2 z-[50]">
         <TooltipProvider delayDuration={0}>
           <Dock className="bg-background/80 border border-border/40 shadow-xl mb-0">
             <div className="flex flex-col gap-2">
-              <DockIcon>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div
-                      className={cn(
-                        "flex cursor-pointer h-7 w-7 items-center justify-center rounded-lg",
-                        "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50"
-                      )}
-                    >
-                      <TemplateSheet />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={10}>
-                    <p>{t("switchTemplate")}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
-              <DockIcon>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div
-                      className={cn(
-                        "flex cursor-pointer h-7 w-7 items-center justify-center rounded-lg",
-                        "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50",
-                        "transition-all duration-200",
-                        isChecking && "animate-pulse"
-                      )}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon>
+                      <div className="flex h-7 w-7 items-center justify-center rounded-lg">
+                        <TemplateSheet />
+                      </div>
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>{t("switchTemplate")}</p>
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon
                       onClick={handleGrammarCheck}
+                      className={cn(isChecking && "animate-pulse")}
                     >
                       <SpellCheck2
                         className={cn("h-4 w-4", isChecking && "animate-spin")}
                       />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={10}>
-                    <p>
-                      {isChecking
-                        ? t("grammarCheck.checking")
-                        : t("grammarCheck.idle")}
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
-              <DockIcon>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div
-                      className={cn(
-                        "flex cursor-pointer h-7 w-7 items-center justify-center rounded-lg",
-                        "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50",
-                        "transition-all duration-200",
-                        globalSettings?.autoOnePage && [
-                          "bg-primary text-primary-foreground",
-                          "hover:bg-primary/90 dark:hover:bg-primary/90",
-                          "shadow-sm"
-                        ]
-                      )}
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>
+                    {isChecking
+                      ? t("grammarCheck.checking")
+                      : t("grammarCheck.idle")}
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon onClick={handleAITailor}>
+                      <Briefcase className="h-4 w-4" />
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>{t("aiTailor")}</p>
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon
                       onClick={() => {
                         updateGlobalSettings({ autoOnePage: !globalSettings?.autoOnePage });
                         toast.success(
@@ -230,63 +417,75 @@ const PreviewDock = ({
                             : t("autoOnePage.enabled")
                         );
                       }}
+                      className={cn(
+                        globalSettings?.autoOnePage && [
+                          "bg-primary text-primary-foreground",
+                          "hover:bg-primary/90 dark:hover:bg-primary/90",
+                          "shadow-sm"
+                        ]
+                      )}
                     >
                       <FileText className="h-4 w-4" />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={10}>
-                    <p>{t("autoOnePage.tooltip")}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
-              <DockIcon>
-                <Tooltip>
-                  <PdfExport>
-                    <TooltipTrigger asChild>
-                      <button
-                        className={cn(
-                          "flex cursor-pointer h-7 w-7 items-center justify-center rounded-lg",
-                          "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50",
-                          "transition-all duration-200"
-                        )}
-                      >
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>{t("autoOnePage.tooltip")}</p>
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <PdfExport>
+                  <TooltipTrigger asChild>
+                    <div className="w-8 h-8 flex items-center justify-center">
+                      <DockIcon>
                         <Download className="h-4 w-4" />
-                      </button>
-                    </TooltipTrigger>
-                  </PdfExport>
-                  <TooltipContent side="left" sideOffset={10}>
-                    <p>{t("export.tooltip")}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
-              <DockIcon>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div
-                      className={cn(
-                        "flex cursor-pointer h-7 w-7 items-center justify-center rounded-lg",
-                        "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50"
-                      )}
-                      onClick={handleCopyResume}
-                    >
-                      <Copy className="h-4 w-4" />
+                      </DockIcon>
                     </div>
                   </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={10}>
-                    <p>{t("copyResume.tooltip")}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
+                </PdfExport>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>{t("export.tooltip")}</p>
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon onClick={handleCopyResume}>
+                      <Copy className="h-4 w-4" />
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>{t("copyResume.tooltip")}</p>
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon
+                      onClick={handleTranslateToEnglish}
+                      className={cn(isTranslating && "animate-pulse")}
+                    >
+                      <Languages className={cn("h-4 w-4", isTranslating && "animate-spin")} />
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>{t("translateToEnglish.tooltip")}</p>
+                </TooltipContent>
+              </Tooltip>
+
               <div className="w-full h-[1px] bg-gray-200" />
-              <DockIcon>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon
                       onClick={toggleSidePanel}
-                       className={cn(
-                        "flex h-[30px] w-[30px] items-center justify-center rounded-sm transition-all",
-                        "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50",
-                        "active:scale-95",
+                      className={cn(
                         !sidePanelCollapsed && [
                           "bg-primary text-primary-foreground",
                           "hover:bg-primary/90 dark:hover:bg-primary/90",
@@ -294,28 +493,25 @@ const PreviewDock = ({
                         ]
                       )}
                     >
-                      {sidePanelCollapsed && <PanelRightClose size={20} />}
-                      {!sidePanelCollapsed && <PanelRightOpen size={20} />}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={10}>
-                    <p>
-                      {sidePanelCollapsed
-                        ? t("sidePanel.expand")
-                        : t("sidePanel.collapse")}
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
-              <DockIcon>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
+                      {sidePanelCollapsed ? <PanelRightClose size={20} /> : <PanelRightOpen size={20} />}
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>
+                    {sidePanelCollapsed
+                      ? t("sidePanel.expand")
+                      : t("sidePanel.collapse")}
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon
                       onClick={toggleEditPanel}
                       className={cn(
-                        "flex h-[30px] w-[30px] items-center justify-center rounded-sm transition-all",
-                        "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50",
-                        "active:scale-95",
                         !editPanelCollapsed && [
                           "bg-primary text-primary-foreground",
                           "hover:bg-primary/90 dark:hover:bg-primary/90",
@@ -324,24 +520,22 @@ const PreviewDock = ({
                       )}
                     >
                       <Edit2 size={20} />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={10}>
-                    {editPanelCollapsed
-                      ? t("editPanel.expand")
-                      : t("editPanel.collapse")}
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
-              <DockIcon>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  {editPanelCollapsed
+                    ? t("editPanel.expand")
+                    : t("editPanel.collapse")}
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon
                       onClick={togglePreviewPanel}
                       className={cn(
-                        "flex h-[30px] w-[30px] items-center justify-center rounded-sm transition-all",
-                        "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50",
-                        "active:scale-95",
                         !previewPanelCollapsed && [
                           "bg-primary text-primary-foreground",
                           "hover:bg-primary/90 dark:hover:bg-primary/90",
@@ -350,54 +544,43 @@ const PreviewDock = ({
                       )}
                     >
                       <Eye size={20} />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={10}>
-                    {previewPanelCollapsed
-                      ? t("previewPanel.expand")
-                      : t("previewPanel.collapse")}
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  {previewPanelCollapsed
+                    ? t("previewPanel.expand")
+                    : t("previewPanel.collapse")}
+                </TooltipContent>
+              </Tooltip>
+
               <div className="w-full h-[1px] bg-gray-200" />
- 
-              <DockIcon>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div
-                      className={cn(
-                        "flex cursor-pointer h-7 w-7 items-center justify-center rounded-lg",
-                        "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50"
-                      )}
-                      onClick={() => router.push("/app/dashboard")}
-                    >
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon onClick={() => router.push("/app/dashboard")}>
                       <Home className="h-4 w-4" />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={10}>
-                    <p>{t("backToDashboard")}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
-              <DockIcon>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      onClick={handleGoGitHub}
-                      className={cn(
-                        "flex h-[20px] w-[20px] items-center justify-center rounded-lg transition-all",
-                        "hover:bg-gray-100/50 dark:hover:bg-neutral-800/50",
-                        "active:scale-95"
-                      )}
-                    >
-                      <Icons.gitHub />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={10}>
-                    <p>{t("github")}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </DockIcon>
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>{t("backToDashboard")}</p>
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <DockIcon onClick={handleGoGitHub}>
+                      <Icons.gitHub className="h-[20px] w-[20px]" />
+                    </DockIcon>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={10}>
+                  <p>{t("github")}</p>
+                </TooltipContent>
+              </Tooltip>
             </div>
           </Dock>
         </TooltipProvider>

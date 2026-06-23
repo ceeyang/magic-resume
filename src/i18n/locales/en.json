@@ -210,7 +210,10 @@
           "description": "Supports polish, grammar check, and PDF image resume import. Recommended model: gemini-flash-latest",
           "apiKey": "Gemini API Key",
           "modelId": "Gemini Model ID"
-        }
+        },
+        "general": "General AI Settings",
+        "allowFictionalHistory": "Allow AI to Fictionalize Experience",
+        "allowFictionalHistoryDesc": "When enabled, AI can generate fictional skills, work, or project experiences based on the job requirements to optimize job matching. When disabled, it will only refine your existing experiences."
       }
     },
     "templates": {
@@ -287,6 +290,7 @@
     }
   },
   "previewDock": {
+    "aiTailor": "AI Job Matcher",
     "switchTemplate": "Switch Template",
     "grammarCheck": {
       "idle": "AI Grammar Check",
@@ -331,6 +335,12 @@
       "configured": "Backed up",
       "notConfigured": "Not backed up",
       "clickToConfigure": "Click to configure"
+    },
+    "translateToEnglish": {
+      "tooltip": "Translate to English",
+      "translating": "Translating resume using AI...",
+      "success": "Resume duplicated and translated to English successfully!",
+      "error": "Translation failed, please check AI config and try again"
     }
   },
   "workbench": {
@@ -724,6 +734,39 @@
       "regenerate": "Regenerate",
       "generating": "Generating...",
       "apply": "Apply Content"
+    }
+  },
+  "aiTailorDialog": {
+    "title": "AI Job Matcher",
+    "description": {
+      "ready": "Paste the job description (JD) below, then click \"Start Optimize\"",
+      "optimizing": "Analyzing job requirements and optimizing your resume...",
+      "finished": "Resume optimized successfully! Check the diff below."
+    },
+    "allowFictional": "Allow AI Fictionalization (Work, Projects, Skills)",
+    "allowFictionalSub": "Default disabled. If enabled, AI will generate skills, work, or projects you might not actually possess based on JD requirements.",
+    "jobDescription": "Job Description (JD)",
+    "jobDescriptionPlaceholder": "Please paste the target job description here, e.g.:\n1. Responsible for core system development, proficient in React and Node.js...\n2. Experience with large-scale distributed system optimization is preferred...",
+    "sections": {
+      "skill": "Skills",
+      "selfEvaluation": "Self Evaluation",
+      "experience": "Optimized Work Experience",
+      "project": "Optimized Projects",
+      "newExperience": "Generated Work Experience",
+      "newProject": "Generated Projects"
+    },
+    "original": "Original",
+    "optimized": "Optimized",
+    "button": {
+      "start": "Start Optimize",
+      "regenerating": "Re-optimize",
+      "generating": "Optimizing...",
+      "apply": "Apply Changes"
+    },
+    "toast": {
+      "success": "Optimized resume applied successfully!",
+      "emptyJd": "Please paste a job description (JD) first",
+      "configRequired": "Please configure your AI provider first"
     }
   },
   "photoConfig": {

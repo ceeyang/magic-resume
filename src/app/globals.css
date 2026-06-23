@@ -238,3 +238,22 @@
   padding: 0;
   box-sizing: border-box;
 }
+
+/* AI 优化实时高亮样式 */
+.ai-tailor-highlight {
+  background-color: rgba(147, 51, 234, 0.08) !important;
+  border-bottom: 2px dashed rgb(168, 85, 247) !important;
+  padding: 1px 3px !important;
+  border-radius: 4px !important;
+  display: inline !important;
+  position: relative !important;
+  color: inherit !important;
+}
+
+.ai-tailor-highlight::before {
+  content: "✨" !important;
+  margin-right: 4px !important;
+  font-size: 0.9em !important;
+  display: inline-block !important;
+}
+
