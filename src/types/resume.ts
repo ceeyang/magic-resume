@@ -197,6 +197,8 @@ export interface ResumeData {
   draggingProjectId: string | null;
   menuSections: MenuSection[];
   globalSettings: GlobalSettings;
+  aiTailorHistory?: any[];
+  aiTailorJds?: any[];
 }
 
 export interface ResumeStore {

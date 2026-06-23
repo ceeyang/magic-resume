@@ -8,6 +8,7 @@ import { EditPanel } from "@/components/editor/EditPanel";
 import PreviewPanel from "@/components/preview";
 import PreviewDock from "@/components/preview/PreviewDock";
 import { MobileWorkbench } from "@/components/mobile/MobileWorkbench";
+import { AITailorDrawer } from "@/components/editor/tailor/AITailorDrawer";
 import { PanelResizeHandle } from "react-resizable-panels";
 import {
   ResizableHandle,
@@ -374,6 +375,9 @@ export default function Home() {
       <div className="md:hidden h-[calc(100vh-64px)]">
         <MobileWorkbench />
       </div>
+
+      {/* AI 针对性职位改写抽屉 */}
+      <AITailorDrawer />
     </main>
   );
 }

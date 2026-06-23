@@ -3,6 +3,7 @@ import { Check, ExternalLink, Sparkles } from "lucide-react";
 import { useTranslations } from "@/i18n/compat/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import DeepSeekLogo from "@/components/ai/icon/IconDeepseek";
 import IconDoubao from "@/components/ai/icon/IconDoubao";
 import { useAIConfigStore } from "@/store/useAIConfigStore";
@@ -19,6 +20,7 @@ const AISettingsPage = () => {
     openaiApiEndpoint,
     geminiApiKey,
     geminiModelId,
+    allowFictionalHistory,
     setDoubaoApiKey,
     setDoubaoModelId,
     setDeepseekApiKey,
@@ -27,6 +29,7 @@ const AISettingsPage = () => {
     setOpenaiApiEndpoint,
     setGeminiApiKey,
     setGeminiModelId,
+    setAllowFictionalHistory,
     selectedModel,
     setSelectedModel,
   } = useAIConfigStore();
@@ -195,7 +198,7 @@ const AISettingsPage = () => {
           </div>
         </div>
 
-        <div className="flex-1 max-w-2xl">
+        <div className="flex-1 max-w-2xl space-y-8">
           {models.map(
             (model) =>
               model.id === currentModel && (
@@ -342,6 +345,30 @@ const AISettingsPage = () => {
                 </div>
               )
           )}
+
+          {/* General AI Settings */}
+          <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-800 space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold flex items-center gap-2">
+                {t("dashboard.settings.ai.general")}
+              </h3>
+            </div>
+            <div className="flex items-start justify-between p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50">
+              <div className="space-y-0.5 max-w-xl">
+                <Label className="text-base font-medium">
+                  {t("dashboard.settings.ai.allowFictionalHistory")}
+                </Label>
+                <p className="text-sm text-muted-foreground leading-normal">
+                  {t("dashboard.settings.ai.allowFictionalHistoryDesc")}
+                </p>
+              </div>
+              <Switch
+                checked={allowFictionalHistory}
+                onCheckedChange={setAllowFictionalHistory}
+                className="mt-1"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </div>
